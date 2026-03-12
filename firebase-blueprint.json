@@ -1,0 +1,48 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Salami Submission",
+      "description": "A request for Eid Salami from a sender",
+      "type": "object",
+      "properties": {
+        "sender_name": { "type": "string", "description": "Name of the sender" },
+        "amount": { "type": "number", "description": "Amount of Salami sent" },
+        "payment_method": { "type": "string", "description": "Method used for payment (bkash, nagad, bank)" },
+        "transaction_id": { "type": "string", "description": "Unique transaction ID" },
+        "message": { "type": "string", "description": "Optional message from the sender" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "Current status of the submission" },
+        "created_at": { "type": "string", "format": "date-time", "description": "Timestamp of submission" }
+      },
+      "required": ["sender_name", "amount", "payment_method", "transaction_id", "status", "created_at"]
+    },
+    "Settings": {
+      "title": "Application Settings",
+      "description": "Global configuration and payment details",
+      "type": "object",
+      "properties": {
+        "bkash_number": { "type": "string" },
+        "nagad_number": { "type": "string" },
+        "bank_name": { "type": "string" },
+        "account_name": { "type": "string" },
+        "account_number": { "type": "string" },
+        "routing_number": { "type": "string" },
+        "branch_name": { "type": "string" },
+        "swift_code": { "type": "string" },
+        "hero_title": { "type": "string" },
+        "hero_message": { "type": "string" },
+        "about_message": { "type": "string" }
+      },
+      "required": ["bkash_number", "nagad_number"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": "Submission",
+      "description": "Collection of all salami submissions"
+    },
+    "/settings/config": {
+      "schema": "Settings",
+      "description": "Singleton document for app settings"
+    }
+  }
+}

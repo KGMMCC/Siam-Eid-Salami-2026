@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: submissions
+    // Document ID: auto-generated
+    // Fields:
+    //   - sender_name: string (required, 1-100 chars)
+    //   - amount: number (required, positive)
+    //   - payment_method: string (required, 'bkash' | 'nagad' | 'bank')
+    //   - transaction_id: string (required, 5-50 chars)
+    //   - message: string (optional, 0-500 chars)
+    //   - status: string (required, 'pending' | 'approved' | 'rejected')
+    //   - created_at: timestamp (required)
+    //
+    // Collection: settings
+    // Document ID: config
+    // Fields:
+    //   - bkash_number: string
+    //   - nagad_number: string
+    //   - bank_name: string
+    //   - account_name: string
+    //   - account_number: string
+    //   - routing_number: string
+    //   - branch_name: string
+    //   - swift_code: string
+    //   - hero_title: string
+    //   - hero_message: string
+    //   - about_message: string
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "akonsiam45@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidSubmission(data) {
+      return hasRequiredFields(['sender_name', 'amount', 'payment_method', 'transaction_id', 'status', 'created_at']) &&
+             hasOnlyAllowedFields(['sender_name', 'amount', 'payment_method', 'transaction_id', 'message', 'status', 'created_at']) &&
+             data.sender_name is string && data.sender_name.size() >= 1 && data.sender_name.size() <= 100 &&
+             data.amount is number && data.amount > 0 &&
+             data.payment_method in ['bkash', 'nagad', 'bank'] &&
+             data.transaction_id is string && data.transaction_id.size() >= 5 && data.transaction_id.size() <= 50 &&
+             (!('message' in data) || (data.message is string && data.message.size() <= 500)) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.created_at is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.bkash_number is string &&
+             data.nagad_number is string &&
+             data.bank_name is string &&
+             data.account_name is string &&
+             data.account_number is string &&
+             data.routing_number is string &&
+             data.branch_name is string &&
+             data.swift_code is string &&
+             data.hero_title is string &&
+             data.hero_message is string &&
+             data.about_message is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /submissions/{submissionId} {
+      // Public can read approved submissions
+      allow read: if resource.data.status == 'approved' || isAdmin();
+      
+      // Public can create pending submissions
+      allow create: if isValidSubmission(request.resource.data) && 
+                      request.resource.data.status == 'pending' &&
+                      request.resource.data.created_at == request.time;
+      
+      // Admin can update and delete
+      allow update: if isAdmin() && isValidSubmission(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/config {
+      // Public can read settings
+      allow read: if true;
+      
+      // Only admin can update
+      allow write: if isAdmin() && isValidSettings(request.resource.data);
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      // Admin bootstrapping is handled by the isAdmin function logic
+    }
+  }
+}
